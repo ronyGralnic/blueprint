@@ -308,5 +308,375 @@
    "Incentives are part of the architecture: market pricing and coal-friendly legacy contracts shape system behaviour as much as any component."
   ]
  ],
- "source": "Based on reporting in The Economist, 14 November 2026 (China section, \"COphew\"). The system described is a design exercise, not an existing system of CATL or of China's grid operators."
+ "source": "Based on reporting in The Economist, 14 November 2026 (China section, \"COphew\"). The system described is a design exercise, not an existing system of CATL or of China's grid operators.",
+ "version": "1.2",
+ "assumptions": [
+  [
+   "All batteries are identical",
+   "Any battery fits any truck, like swapping gas cylinders.",
+   "Otherwise each station needs stock per model and the problem multiplies. A simplifying assumption is fine in an interview if you state it."
+  ],
+  [
+   "Stations may charge whenever they choose",
+   "Up to their grid connection limit.",
+   "This is what makes it possible to shift charging to midday; if charging had to start on return, there would be nothing to schedule."
+  ],
+  [
+   "This is an exercise",
+   "A system invented for learning, not a description of a real CATL system.",
+   "Keeps reported facts separate from our design decisions."
+  ]
+ ],
+ "fr": [
+  [
+   "FR-1",
+   "Collect measurements",
+   "Generation, prices and per-battery state of charge (telemetry)."
+  ],
+  [
+   "FR-2",
+   "Forecast surplus",
+   "Surplus per region, per 15-minute slot, for the next 24 hours."
+  ],
+  [
+   "FR-3",
+   "Plan charging",
+   "kW per slot for every station, refreshed every 5 minutes."
+  ],
+  [
+   "FR-4",
+   "Find a station",
+   "Stations on the route with batteries predicted ready at ETA."
+  ],
+  [
+   "FR-5",
+   "Reserve a battery",
+   "Hold a specific battery for a driver; cancel; complete after the swap."
+  ],
+  [
+   "FR-6",
+   "Measure success",
+   "Surplus absorbed, CO₂ avoided, driver wait times."
+  ]
+ ],
+ "nfr": [
+  [
+   "NFR-1",
+   "Never two trucks on one battery",
+   "Strong consistency for reservations, per station (100%)."
+  ],
+  [
+   "NFR-2",
+   "Stations work offline",
+   "Swaps continue for hours without the cloud."
+  ],
+  [
+   "NFR-3",
+   "Availability",
+   "99.95% for the driver API (≈4.4 h downtime/year)."
+  ],
+  [
+   "NFR-4",
+   "Latency",
+   "P99 < 300 ms for search and reserve."
+  ],
+  [
+   "NFR-5",
+   "No lost telemetry",
+   "~400k points/s at defaults, burst-tolerant."
+  ],
+  [
+   "NFR-6",
+   "Plans on time",
+   "Nationwide plan within a 5-minute window."
+  ]
+ ],
+ "stores": [
+  [
+   "Postgres",
+   "Relational database",
+   "Transactions and row locks: several changes happen together or not at all; two clients cannot change the same row at once.",
+   "Reservations, batteries, stations, charge plans: little data that must never be wrong."
+  ],
+  [
+   "TSDB",
+   "Time-series database",
+   "Append-only writes, ~1–2 bytes per point after compression, fast range queries by time; not built to update or lock a row.",
+   "Sensor telemetry: huge volume, each point not critical on its own."
+  ]
+ ],
+ "tables": {
+  "stations": "List of stations",
+  "batteries": "Every battery and its state",
+  "reservations": "Who holds which battery, until when",
+  "telemetry": "All measurements, by time",
+  "charge_plans": "Each station's charging plan"
+ },
+ "without": [
+  "No visibility of surplus: nothing to schedule.",
+  "Hundreds of thousands of sensors connect directly; servers collapse, and readings vanish during outages.",
+  "A slow database means dropped readings: there is nowhere to wait.",
+  "No view of 'now', or no history to train the forecast on.",
+  "Surplus is discovered only when it arrives, too late to prepare.",
+  "The scheduler depends directly on the model; any model change breaks it.",
+  "Nobody executes the plan or reports how many batteries are really ready.",
+  "Two trucks get the same battery; one is stranded.",
+  "Batteries charge on return, mostly in the evening; midday surplus is lost.",
+  "No way to know whether the system works at all."
+ ],
+ "sqlLines": [
+  "Open a transaction: everything until COMMIT happens as one unit.",
+  "First check whether this request was already handled (the driver tapped twice)…",
+  "…by the unique key the app sent. If found, return the same reservation and stop.",
+  "",
+  "Mark the battery as held.",
+  "Which battery? The one the inner query picks:",
+  "Search the batteries table…",
+  "…for a ready battery at this station…",
+  "…and take the fullest one. Just one.",
+  "The heart of it: FOR UPDATE locks the chosen row; SKIP LOCKED skips rows another transaction already locked instead of waiting.",
+  "Return which battery was held.",
+  "No row returned means no free battery: answer 409 and suggest another station.",
+  "Create the reservation record: who, which battery, held until when.",
+  "Save everything at once; only now is the lock released and others see the hold."
+ ],
+ "pyLines": [
+  "The station controller wakes every minute.",
+  "Take the latest cloud plan, only if it is less than 30 minutes old.",
+  "Is there a fresh plan?",
+  "Execute it: charge at the power the plan set for this slot.",
+  "No plan (no connection, or stale): fall back to a simple rule.",
+  "How many batteries must be ready: those reserved for the next two hours, plus a minimum.",
+  "Service first: if short, charge at full power even if power is dear or dirty.",
+  "Otherwise, if power is cheap or in surplus, use the opportunity.",
+  "If there is no need and no surplus, do not charge."
+ ],
+ "tradeFlip": [
+  "If search also had to be exact, every search would wait on locks and the app would be slow exactly at peak.",
+  "Reporting every second would multiply storage and bandwidth by five with no forecast gain.",
+  "A perfect national solve would exceed 5 minutes; stations would run stale plans.",
+  "If only the cloud decided, every outage would leave trucks without batteries.",
+  "If surplus came first, some evenings would have no batteries and drivers would lose trust."
+ ],
+ "glossary": {
+  "curtailment": "Telling a renewable plant not to produce because the grid cannot absorb or move the power.",
+  "gw": "Gigawatt: power at a moment; roughly one large power station.",
+  "gwh": "Gigawatt-hour: energy = power × time.",
+  "swap": "Battery-swap station: a truck exchanges an empty battery for a full one in minutes.",
+  "telemetry": "Measurements devices send automatically and regularly.",
+  "soc": "State of charge, 0–1.",
+  "back-of-envelope": "Quick order-of-magnitude estimate with simple assumptions.",
+  "qps": "Queries per second.",
+  "p99": "Latency under which 99% of requests complete.",
+  "forecast": "Prediction of near-future generation and demand.",
+  "event-log": "Ordered message log (e.g. Kafka) that decouples writers from readers.",
+  "partition": "A slice of a log or database handled independently.",
+  "tsdb": "Time-series database.",
+  "stream": "Continuous computation over data in motion.",
+  "datacenter": "Server facility; some of its work can shift in time.",
+  "api-gw": "Single entry point that authenticates, rate-limits and routes requests.",
+  "strong": "Strong consistency: every read sees the latest write.",
+  "eventual": "Eventual consistency: replicas may differ briefly, then converge.",
+  "cdc": "Change data capture: streams every database change elsewhere.",
+  "idempotency": "Repeating an operation has the same effect as doing it once.",
+  "backpressure": "A busy component tells senders to slow down.",
+  "sharding": "Splitting a database across servers by key.",
+  "optimistic": "Optimistic locking: update succeeds only if the row version is unchanged.",
+  "ttl": "Time to live: automatic expiry.",
+  "hot-partition": "One shard receiving far more load than others.",
+  "cap": "Under a network partition, choose availability or consistency.",
+  "lp": "Linear programming: optimisation with linear objective and constraints.",
+  "rolling-horizon": "Plan long, execute the first step, re-plan.",
+  "exponent": "Power that sets whether cost grows like load or faster.",
+  "sd": "System design: architecture of a large software system.",
+  "api": "The contract by which one program asks another for something.",
+  "postgres": "PostgreSQL: relational database with transactions.",
+  "transaction": "Operations that succeed or fail as one unit.",
+  "etl": "ETA: estimated time of arrival."
+ },
+ "imgEN": {
+  "nodes": {
+   "farms": [
+    "Solar & wind farms",
+    "millions of meters"
+   ],
+   "grid": [
+    "Grid operator",
+    "prices, loads, lines"
+   ],
+   "gw": [
+    "Edge gateways",
+    "compress, buffer"
+   ],
+   "log": [
+    "Event log",
+    "partition per region"
+   ],
+   "stream": [
+    "Stream processing",
+    "surplus now, every min"
+   ],
+   "tsdb": [
+    "Time-series DB",
+    "30 days hot, archive"
+   ],
+   "forecast": [
+    "Forecast",
+    "24 h, 15-min slots"
+   ],
+   "signals": [
+    "Signals & price",
+    "versioned"
+   ],
+   "stations": [
+    "Swap stations",
+    "local controller"
+   ],
+   "invdb": [
+    "Inventory & holds",
+    "DB, sharded by station"
+   ],
+   "reserve": [
+    "Reservation service",
+    "Idempotency-Key"
+   ],
+   "apigw": [
+    "API gateway",
+    "auth, rate limits"
+   ],
+   "app": [
+    "Drivers & fleets",
+    "app, API"
+   ],
+   "optimizer": [
+    "Charge scheduler",
+    "every 5 min"
+   ],
+   "lake": [
+    "Analytics store",
+    "curtailment avoided, CO₂"
+   ]
+  },
+  "edges": {
+   "מלאי, SoC": "stock, SoC",
+   "החזקות": "holds",
+   "ביקוש": "demand"
+  },
+  "lanes": [
+   "Truck A",
+   "Reservations DB",
+   "Truck B"
+  ],
+  "msgs": [
+   "reserve",
+   "reserve",
+   "bt_07 locked for you",
+   "bt_07 locked, skip…",
+   "✓ reservation rv_5521",
+   "409 · try st_0418"
+  ],
+  "bat": {
+   "מוכנה": "ready",
+   "בטעינה": "charging",
+   "שמורה": "held"
+  },
+  "cap": "What the grid absorbs",
+  "tanks": [
+   "Charge scheduler",
+   "Event log",
+   "Time-series DB",
+   "Reservations DB",
+   "API gateway"
+  ],
+  "scene": {
+   "פאנלים סולאריים": "Solar panels",
+   "טורבינות רוח": "Wind turbines",
+   "רשת החשמל: מלאה": "Grid: full",
+   "ערים ומפעלים": "Cities & factories",
+   "הולך לאיבוד": "Wasted",
+   "תחנת החלפה": "Swap station"
+  },
+  "reqmap": {
+   "nodes": {
+    "farms": "Farm sensors",
+    "ingest": "Ingestion",
+    "tsdb": "Time series",
+    "forecast": "Forecast",
+    "planner": "Charge planner",
+    "stations": "Swap stations",
+    "driver": "Driver",
+    "api": "Search & API",
+    "reserve": "Reservations",
+    "metrics": "Success metrics"
+   },
+   "short": {
+    "FR-1": "Collect",
+    "FR-2": "Forecast",
+    "FR-3": "Plan charging",
+    "FR-4": "Find a station",
+    "FR-5": "Reserve",
+    "FR-6": "Measure success",
+    "NFR-1": "No double booking",
+    "NFR-2": "Works offline",
+    "NFR-3": "99.95%",
+    "NFR-4": "P99 < 300ms",
+    "NFR-5": "Zero data loss",
+    "NFR-6": "Within 5 min"
+   }
+  }
+ },
+ "scen": [
+  {
+   "title": "Disconnection",
+   "trigger": "A station loses its cloud link for three hours.",
+   "steps": [
+    "It keeps running its last plan, which covers 24 hours ahead, then falls back to a simple local rule.",
+    "Existing reservations are already stored at the station. A truck without a reservation gets a battery only from the local quota.",
+    "Search marks the station as uncertain and stops taking new reservations for it.",
+    "When the link returns, the station uploads its log and the cloud reconciles the differences."
+   ],
+   "principle": "Design for partial failure: every piece of data has a clear owner that keeps working on its own."
+  },
+  {
+   "title": "A wrong forecast",
+   "trigger": "The forecast promised a sunny noon. It rained.",
+   "steps": [
+    "Within minutes, measurements show far less generation than expected.",
+    "The forecast updates and flags high uncertainty.",
+    "The planner keeps more reserve batteries and charges some of them from the regular grid.",
+    "Every day the forecast is compared with a naive guess, \"tomorrow looks like today\". If it does not beat it, something is wrong."
+   ],
+   "principle": "A model is judged by outcomes in the field, not by its own accuracy: surplus absorbed, and drivers who got a battery."
+  },
+  {
+   "title": "One metric",
+   "trigger": "Success is measured by a single number: surplus absorbed.",
+   "steps": [
+    "The planner learns that charging only at noon pays, and stops keeping batteries for the evening.",
+    "In the evening batteries run out and drivers wait.",
+    "So three metrics are tracked together: GWh absorbed, driver wait and stock-outs, and CO₂ avoided."
+   ],
+   "principle": "A single metric pushes the system to an extreme. Several metrics pulling in different directions keep it balanced."
+  },
+  {
+   "title": "A new consumer",
+   "trigger": "Data centres should also use the surplus.",
+   "steps": [
+    "The forecast and the surplus signal do not change at all; only who listens to them does.",
+    "A data centre is another flexible load, like a station: its work can be shifted in time.",
+    "Define a generic interface: what can be shifted, when, and at what price. The reporting notes that China already steers data centres west, near sun and wind."
+   ],
+   "principle": "Separate the signal from its consumers, so new consumers can be added without breaking what exists."
+  },
+  {
+   "title": "Race for a battery",
+   "trigger": "Two reservations for the same battery arrive in the same millisecond.",
+   "steps": [
+    "Both reach the same database partition, because data is partitioned by station.",
+    "The first locks the battery's row. The second skips it (SKIP LOCKED) and takes another battery.",
+    "No battery left? The driver gets 409 and a suggestion for the next station."
+   ],
+   "principle": "Strong consistency exactly where errors are not allowed, not across the whole system."
+  }
+ ]
 }

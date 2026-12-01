@@ -23,19 +23,23 @@
 </div></header>
 
 <main id="main" class="wrap">
-  <section class="hero">
-    <div class="kicker">SHEET 00 · INDEX</div>
-    <h1>תכנון מערכות מתוך החדשות</h1>
-    <p class="lede">כל פריט לוקח סיפור אחד מהחדשות ושואל עליו את השאלה של ראיון System Design: אם היית צריך לבנות את המערכת שמאחורי הסיפור, איך היית בונה אותה? מתחילים מדרישות ומספרים, משרטטים רכיב אחרי רכיב, ובודקים מה נשבר ראשון כשמגדילים פי 10.</p>
+  <section class="home-hero">
+    <div>
+      <div class="kicker">SHEET 00 · INDEX</div>
+      <h1>תכנון מערכות מתוך החדשות</h1>
+      <p class="lede">מאחורי כל סיפור גדול בחדשות מסתתרת מערכת: רשת חשמל, שוק, לוגיסטיקה. בכל פריט לוקחים סיפור אחד ושואלים: אם הייתם צריכים לבנות את המערכת שמאחוריו, איך הייתם עושים את זה?</p>
+      <p class="goal-line"><span class="slot-ic" data-ic="compass"></span><span><b>המטרה:</b> שתסיימו כל פריט ותוכלו לעמוד מול לוח ולהציג את התכנון בעצמכם, גם בלי רקע קודם.</span></p>
+    </div>
+    <div class="home-art" id="home-art"></div>
   </section>
 
-  <section aria-labelledby="howto-h">
-    <h2 id="howto-h" class="sr-only">איך לקרוא</h2>
-    <div class="howto">
-      <div class="card"><b>01 · השאלה</b>הסיפור מתורגם לשאלה אחת בנוסח ראיון: "תכנן מערכת ש...". קודם מבהירים מה בפנים ומה בחוץ.</div>
-      <div class="card"><b>02 · המספרים</b>חישוב גס עם מחוונים. כל מספר מסומן: מהדיווח, הנחה שלנו, או חישוב. שנו הנחה וראו מה זז.</div>
-      <div class="card"><b>03 · השרטוט</b>הדיאגרמה נבנית בזמן הגלילה. כל רכיב נכנס עם נימוק: למה הוא כאן, ומה היה קורה בלעדיו.</div>
-      <div class="card"><b>04 · הלחץ</b>מחוון "פי 10" מראה מה נשבר ראשון. אחריו פשרות, ושאלות ההמשך שמראיין היה שואל.</div>
+  <section aria-labelledby="howto-h" class="sec">
+    <div class="sec-head"><span class="sec-num">→</span><h2 id="howto-h">איך עובד כל פריט</h2></div>
+    <div class="path">
+      <div class="pstep rv" style="--d:0s"><div class="pv"><div class="pv-q"><span>תכנן מערכת ש...</span><span>רגע, מה בפנים?</span></div></div><b class="k">01 · השאלה</b><h3>מהסיפור לשאלה</h3><p>הסיפור הופך לשאלת ראיון אחת. קודם מבררים מה צריך, ומה בכלל לא.</p></div>
+      <div class="pstep rv" style="--d:.1s"><div class="pv"><div class="pv-n"><div class="nb">392K/s</div><div class="ptr"><i></i></div></div></div><b class="k">02 · המספרים</b><h3>מזיזים ורואים</h3><p>מחוונים שמראים כמה עומס יש, ואיפה. כל מספר מסומן: מהדיווח, הנחה, או חישוב.</p></div>
+      <div class="pstep rv" style="--d:.2s"><div class="pv pv-d"><svg viewBox="0 0 200 90" direction="ltr" aria-hidden="true"><rect x="10" y="30" width="44" height="30" rx="6"/><rect x="78" y="30" width="44" height="30" rx="6"/><rect x="146" y="30" width="44" height="30" rx="6"/><path d="M54 45H78"/><path d="M122 45H146"/></svg></div><b class="k">03 · השרטוט</b><h3>בונים רכיב אחרי רכיב</h3><p>הדיאגרמה נבנית בזמן הגלילה. לכל רכיב: למה הוא כאן, ומה נשבר בלעדיו.</p></div>
+      <div class="pstep rv" style="--d:.3s"><div class="pv"><div class="pv-t"><i></i><i></i><i></i></div></div><b class="k">04 · הלחץ</b><h3>מה נשבר ראשון</h3><p>מגדילים פי 10, רואים מה קורס, מתאמנים על שאלות המראיין, ומשחזרים לבד.</p></div>
     </div>
   </section>
 
@@ -53,6 +57,7 @@
 
 <script src="items/data.js"></script>
 <script src="kit/kit.js"></script>
+<script src="assets/viz.js"></script>
 <script src="assets/home.js"></script>
 </body>
 </html>

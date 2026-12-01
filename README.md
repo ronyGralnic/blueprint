@@ -1,13 +1,13 @@
 # Blueprint · System Design from the headlines
 
-Part of **Desk**. Each item turns one news story into an interview-style system design question: requirements, interactive back-of-envelope estimates, API and data model, an architecture diagram that builds as you scroll, two deep dives, a 10× slider, trade-offs and follow-up questions. Each item ships with a Design Doc (Hebrew and English, DOCX and PDF).
+Part of **Desk**. Each item turns one news story into an interview-style system design question, visual-first and written for readers with no background: an animated story, requirements, guided estimates, an API journey, storage choices, an architecture that builds as you scroll (with "what breaks without it"), a race simulation, a 10× growth simulator, trade-off scales, an interview chat, and a rebuild-it-yourself page with a quiz. Each item ships with a Design Doc (Hebrew and English, DOCX and PDF).
 
 Live: `https://ronygralnic.github.io/blueprint/`
 
 ## Structure
 ```
 index.html, about.html        home (gallery + filters), about
-assets/                       site.css (identity), home.js, item.js (renderer), og.png, icons
+assets/                       site.css (identity + v2 visual layer), viz.js (icons, scenes, animations), home.js, item.js (renderer), og.png
 kit/                          Desk kit v2 (shared base: CSS, JS, fonts, OG template)
 items/index.json              gallery list (source)   -> items/data.js (generated)
 items/<ID>/item.json          the item (source)       -> index.html, data.js (generated)

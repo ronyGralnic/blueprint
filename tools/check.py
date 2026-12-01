@@ -86,16 +86,91 @@ async def item_interactions(pg, w, res, fail, shots, tag):
         cls = await pg.locator("#x10-v").get_attribute("class")
         if "bad" not in cls: fail("x10 verdict not bad at ×10")
         await pg.wait_for_timeout(400)
-        broken = await pg.locator(".bar.broken").count()
+        broken = await pg.locator(".tank.broken").count()
         res["notes"].append(f"x10 at ×10: {broken} broken")
         if shots: await pg.locator("#x10").screenshot(path=str(SHOTS / f"{tag}-x10.png"))
     await step("x10", x10())
-    # Q&A
+    # 02 requirements: every requirement animates, and the map shows all of them
+    async def reqmap():
+        n_req = await pg.evaluate("DESK_ITEM.reqs.functional.length + DESK_ITEM.reqs.nonfunctional.length")
+        g = await pg.locator(".rq .gz[data-gz]").count()
+        if g < n_req: fail(f"only {g}/{n_req} requirement cards have a gauge")
+        tags = await pg.locator(".rmap-svg .tag").count()
+        if tags != n_req: fail(f"map shows {tags}/{n_req} requirements")
+        await pg.locator(".rmap-svg .tag[data-r='NFR-2']").scroll_into_view_if_needed()
+        await pg.locator(".rmap-svg .tag[data-r='NFR-2']").click(); await pg.wait_for_timeout(500)
+        if "NFR-2" not in await pg.locator("#rqm-pan").inner_text(): fail("map tag click does not open panel")
+        if await pg.locator("#rqm-pan .gz-offline").count() != 1: fail("map panel has no animation")
+        res["notes"].append(f"reqs: {g} gauges, {tags} map tags")
+    await step("reqmap", reqmap())
+    # 10 stress scenarios
     async def qa():
-        d = pg.locator("#qa details").first
-        await d.locator("summary").click()
-        if not await d.evaluate("e=>e.open"): fail("qa not opening")
+        await pg.locator("#sx-run").scroll_into_view_if_needed(); await pg.locator("#sx-run").click(); await pg.wait_for_timeout(6200)
+        if await pg.locator(".sx-s").count() < 3: fail("scenario steps not shown")
+        if await pg.locator("#sx-pr").is_hidden(): fail("scenario principle not shown")
+        if await pg.locator(".sx-c.hot").count() != 1: fail("no component lit")
+        await pg.locator(".sx-t[data-i='4']").click()
+        if "שתי הזמנות" not in await pg.locator("#sx-trig").inner_text(): fail("scenario tab switch")
     await step("qa", qa())
+    # reservation race sim: correct mode ends good, bug mode ends bad
+    async def sim():
+        await pg.locator("#sim-next").scroll_into_view_if_needed()
+        for i in range(6): await pg.locator("#sim-next").click()
+        if "end-good" not in (await pg.locator("#sim-say").get_attribute("class")): fail("sim correct mode did not end good")
+        await pg.locator(".sim .sm[data-m='1']").click()
+        for i in range(6): await pg.locator("#sim-next").click()
+        if "end-bad" not in (await pg.locator("#sim-say").get_attribute("class")): fail("sim bug mode did not end bad")
+        if await pg.locator(".sbat.st-double").count() != 1: fail("double booking not shown")
+        if shots: await pg.locator(".sim").screenshot(path=str(SHOTS / f"{tag}-sim.png"))
+    await step("sim", sim())
+    # idempotency retry demo
+    async def retry():
+        await pg.locator("#rt-go").scroll_into_view_if_needed()
+        await pg.locator("#rt-go").click(); await pg.wait_for_timeout(1800)
+        if await pg.locator(".rres.bad").count() != 2: fail("retry without key should make 2 reservations")
+        await pg.locator(".rt-ctl .chip[data-k='1']").click(); await pg.locator("#rt-go").click(); await pg.wait_for_timeout(1800)
+        if await pg.locator(".rres.same").count() != 1: fail("retry with key should return same reservation")
+    await step("retry", retry())
+    # API journey
+    async def journey():
+        await pg.locator(".jbtn[data-i='1']").scroll_into_view_if_needed(); await pg.locator(".jbtn[data-i='1']").click(); await pg.wait_for_timeout(1900)
+        if "201" not in await pg.locator("#dt-c").inner_text(): fail("journey POST did not return 201")
+    await step("journey", journey())
+    # architecture failure toggle
+    async def failt():
+        b = pg.locator(".failbtn[data-i='7']"); await b.scroll_into_view_if_needed(); await b.click(); await pg.wait_for_timeout(300)
+        if not await pg.locator("#fail-banner").is_visible(): fail("fail banner not visible")
+        if await pg.locator(".arch-svg.f-double").count() != 1: fail("fail class not applied")
+        await b.click()
+        if await pg.locator("#fail-banner").is_visible(): fail("fail banner not hidden")
+    await step("fail", failt())
+    # build game
+    async def game():
+        order = await pg.evaluate("window.DESK_ITEM.arch.game.order")
+        await pg.locator(".game").scroll_into_view_if_needed()
+        await pg.locator(f".gchip[data-id='{order[1]}']").click()
+        if await pg.locator("#gline li").count() != 0: fail("game accepted wrong first pick")
+        for o in order: await pg.locator(f".gchip[data-id='{o}']").click()
+        if await pg.locator(".game.won").count() != 1: fail("game not won with correct order")
+    await step("game", game())
+    # day strip hour scrubber
+    async def hour():
+        await pg.locator("#ds-h").evaluate("el=>{el.value=13;el.dispatchEvent(new Event('input',{bubbles:true}))}")
+        if "13:00" not in await pg.locator("#ds-hv").inner_text(): fail("hour scrubber")
+    await step("hour", hour())
+    # quiz + cheat sheet
+    async def quiz():
+        q = pg.locator(".qz").first; a = int(await q.get_attribute("data-a"))
+        await q.scroll_into_view_if_needed(); await q.locator(f".qbtn[data-k='{a}']").click()
+        if await q.locator(".qbtn.right").count() != 1: fail("quiz right answer not marked")
+        await pg.locator("#cheat-hide").click()
+        if await pg.locator("#cheat.hidden-a").count() != 1: fail("cheat hide")
+    await step("quiz", quiz())
+    # trade-off flip
+    async def flip():
+        b = pg.locator(".tr .flip").first; await b.scroll_into_view_if_needed(); await b.click()
+        if not await pg.locator(".tr .flipped").first.is_visible(): fail("trade flip")
+    await step("flip", flip())
     # term popover stays inside the viewport
     async def term():
         t = pg.locator(".term").first
@@ -124,7 +199,7 @@ async def nav_file(browser, report):
     try:
         await pg.goto((ROOT / "index.html").as_uri()); await pg.wait_for_timeout(400)
         await pg.locator(".item-card").first.click(); await pg.wait_for_load_state(); await pg.wait_for_timeout(400)
-        assert await pg.locator(".titleblock").count() == 1, "item did not render"
+        assert await pg.locator(".hero2").count() == 1, "item did not render"
         await pg.locator(".brand").click(); await pg.wait_for_load_state(); await pg.wait_for_timeout(300)
         assert await pg.locator(".item-card").count() >= 1, "home gallery empty"
         await pg.locator(".site-nav a[href='about.html']").click(); await pg.wait_for_load_state()

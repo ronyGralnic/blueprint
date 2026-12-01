@@ -37,6 +37,20 @@
       render(idx);
     });
   }
+  var BV = window.BV;
+  if(BV){
+    D.$$(".slot-ic").forEach(function(el){ el.outerHTML = BV.icon(el.dataset.ic); });
+    var spec = {id:"home",w:760,h:330,alt:"סיפור מהחדשות הופך לשאלת ראיון, למערכת, ולמישהו שמציג אותה",
+      nodes:[{id:"news",icon:"log",x:680,y:90,s:56,tone:"muted",label:"סיפור מהחדשות"},
+             {id:"q",icon:"chat",x:520,y:200,s:56,tone:"sun",label:"שאלת ראיון"},
+             {id:"n",icon:"calc",x:380,y:90,s:50,tone:"ingest",label:"מספרים"},
+             {id:"sys",icon:"cpu",x:240,y:200,s:62,tone:"accent",label:"המערכת",pulse:true},
+             {id:"db",icon:"db",x:110,y:90,s:46,tone:"store",label:"נתונים"},
+             {id:"you",icon:"user",x:90,y:270,s:46,tone:"client",label:"אתם, מול הלוח"}],
+      links:[{from:"news",to:"q",kind:"flow",bend:20},{from:"q",to:"n",kind:"flow",bend:20},{from:"n",to:"sys",kind:"flow",bend:20},{from:"sys",to:"db",kind:"flow",bend:20},{from:"sys",to:"you",kind:"dash",bend:-20}]};
+    var art = D.$("#home-art"); if(art){ art.innerHTML = BV.scene(spec,"hero-scene"); BV.mountScene(art.querySelector("svg"), spec); }
+    BV.reveal(document);
+  } else D.$$(".rv").forEach(function(el){ el.classList.add("in"); });
   D.load("DESK_INDEX","items/index.json").then(function(idx){
     chips(idx); render(idx);
     D.$("#q").addEventListener("input", function(e){ state.q = e.target.value.trim(); render(idx); });

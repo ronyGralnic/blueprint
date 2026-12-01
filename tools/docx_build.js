@@ -4,7 +4,8 @@
 // (Latin/number segments stay LTR so 1,000GW, P99, plan_version keep their order).
 const fs = require("fs");
 const D = require("docx");
-const [, , modelPath, lang, outPath, archPath] = process.argv;
+const [, , modelPath, lang, outPath, docsDir] = process.argv;
+const PATH = require("path");
 const B = JSON.parse(fs.readFileSync(modelPath, "utf8"));
 const RTL = lang === "he";
 const FONT = { ascii: "Arial", hAnsi: "Arial", cs: "Arial", eastAsia: "Arial" };
@@ -63,7 +64,7 @@ function pngSize(p) { const b = fs.readFileSync(p); return [b.readUInt32BE(16), 
 const children = [];
 for (const b of B) {
   switch (b.t) {
-    case "title":
+    case "title_unused":
       children.push(P("BLUEPRINT · DESIGN DOC", { size: 16, color: BLUE, ltr: false, after: 60 }));
       children.push(P(b.text, { heading: D.HeadingLevel.TITLE, after: 80 })); break;
     case "subtitle": children.push(P(b.text, { size: 24, color: MUTED, after: 200 })); break;
@@ -84,9 +85,34 @@ for (const b of B) {
         children: [new D.TextRun({ text: line.replace(/ /g, " ") || " ", font: MONO, size: 16 })] })));
       children.push(P("", { after: 100 })); break;
     case "image": {
-      const [w, h] = pngSize(archPath); const W = 620, H = Math.round(W * h / w);
-      children.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.ImageRun({ type: "png", data: fs.readFileSync(archPath), transformation: { width: W, height: H } })] }));
+      const ip = PATH.join(docsDir, b.path); const [w, h] = pngSize(ip); const W = 600, H = Math.round(W * h / w);
+      children.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, keepNext: true, children: [new D.ImageRun({ type: "png", data: fs.readFileSync(ip), transformation: { width: W, height: Math.min(H, 760) } })] }));
       children.push(P(b.caption, { size: 17, color: MUTED, after: 160 })); break;
+    }
+    case "cover": {
+      children.push(P("BLUEPRINT · " + b.kind.toUpperCase(), { size: 18, color: BLUE, before: 600, after: 120 }));
+      children.push(P(b.title, { heading: D.HeadingLevel.TITLE, after: 120 }));
+      children.push(P(b.subtitle, { size: 26, color: MUTED, after: 240 }));
+      const ip = PATH.join(docsDir, b.img); const [w, h] = pngSize(ip);
+      children.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.ImageRun({ type: "png", data: fs.readFileSync(ip), transformation: { width: 600, height: Math.round(600 * h / w) } })] }));
+      children.push(P("", { after: 200 }));
+      children.push(table({ head: [RTL ? "פרט" : "Field", RTL ? "ערך" : "Value"], rows: b.rows, widths: [22, 78], ltrcols: [] }));
+      children.push(new D.Paragraph({ children: [new D.PageBreak()] })); break;
+    }
+    case "pagebreak": children.push(new D.Paragraph({ children: [new D.PageBreak()] })); break;
+    case "toc": b.items.forEach(x => children.push(P(x, { size: 22, after: 60, border: { bottom: { style: D.BorderStyle.DOTTED, size: 4, color: LINE, space: 2 } } }))); break;
+    case "keynums": children.push(table({ head: b.items.map(x => x[0]), rows: [b.items.map(x => x[1])], widths: b.items.map(() => 100 / b.items.length), ltrcols: [] })); children.push(P("", { after: 80 })); break;
+    case "callout": children.push(P(b.text, { size: 20, shading: { type: D.ShadingType.CLEAR, fill: "EEF3FC", color: "auto" },
+      border: { [RTL ? "right" : "left"]: { style: D.BorderStyle.SINGLE, size: 18, color: BLUE, space: 8 } }, before: 80, after: 160 })); break;
+    case "codeann": {
+      children.push(P(b.title, { size: 18, color: MUTED, before: 80, after: 40, keepNext: true }));
+      const widths = [Math.round(CONTENT * 0.48), CONTENT - Math.round(CONTENT * 0.48)];
+      const rows = b.lines.map(([c, e]) => new D.TableRow({ cantSplit: true, children: [
+        new D.TableCell({ width: { size: widths[0], type: D.WidthType.DXA }, borders: cellBorders, shading: { type: D.ShadingType.CLEAR, fill: "0F1B30", color: "auto" }, margins: { top: 40, bottom: 40, left: 100, right: 100 },
+          children: [new D.Paragraph({ bidirectional: false, alignment: D.AlignmentType.LEFT, children: [new D.TextRun({ text: c.replace(/ /g, "\u00A0"), font: MONO, size: 15, color: "DBE6FF" })] })] }),
+        new D.TableCell({ width: { size: widths[1], type: D.WidthType.DXA }, borders: cellBorders, margins: { top: 40, bottom: 40, left: 100, right: 100 }, children: [P(e, { size: 17, after: 0 })] })] }));
+      children.push(new D.Table({ width: { size: CONTENT, type: D.WidthType.DXA }, columnWidths: widths, visuallyRightToLeft: RTL, rows }));
+      children.push(P("", { after: 100 })); break;
     }
     case "table": children.push(table(b)); children.push(P("", { after: 80 })); break;
     case "source": children.push(P(b.text, { size: 17, color: MUTED, before: 240, border: { top: { style: D.BorderStyle.SINGLE, size: 4, color: LINE, space: 6 } } })); break;
